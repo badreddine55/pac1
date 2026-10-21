@@ -8,6 +8,8 @@ from game.maze_adapter import (
     generate_maze,
 )
 from engine.renderer import MazeRenderer
+from engine.player import PlayerRenderer
+from game.game_state import GameState
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -34,7 +36,6 @@ class GameEngine:
             size=(self.width, self.height),
             alpha=False,
         )
-
         try:
             self.maze_data: MazeData = generate_maze(
                 21,
@@ -49,6 +50,14 @@ class GameEngine:
             cols=self.maze_data.width,
             rows=self.maze_data.height,
             margin=60,
+        )
+        # Create the game state once
+        self.game_state = GameState(self.maze_data)
+
+        # Load the player sprite once
+        self.player_renderer = PlayerRenderer(
+            screen=self.screen,
+            renderer=self.renderer,
         )
 
     @staticmethod
@@ -82,6 +91,9 @@ class GameEngine:
     def draw(self) -> None:
         self.screen.blit(self.background_menu, (0, 0))
         self.renderer.draw_maze(self.maze_data.walls)
+        self.player_renderer.draw(
+            self.game_state.player_position
+        )
         pygame.display.flip()
 
     def run(self) -> None:
@@ -92,6 +104,7 @@ class GameEngine:
                 break
 
             self.draw()
+            
             self.clock.tick(60)
 
 
