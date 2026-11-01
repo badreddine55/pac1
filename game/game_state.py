@@ -8,7 +8,7 @@ Position = tuple[int, int]
 
 
 class GameState:
-    """Manage player position, lives, score, and current maze."""
+    """Manage player position, direction, lives, score, and current maze."""
 
     def __init__(
         self,
@@ -23,6 +23,9 @@ class GameState:
 
         self.player_start = self.find_player_start()
         self.player_position = self.player_start
+
+        # Direction used by movement logic and sprite rendering.
+        self.player_direction = "RIGHT"
 
     def is_accessible(self, row: int, col: int) -> bool:
         """Check whether a cell has a usable corridor connection."""
@@ -87,8 +90,9 @@ class GameState:
         raise ValueError("No accessible player spawn in maze")
 
     def respawn_player(self) -> None:
-        """Return Pac-Man to the starting position."""
+        """Return Pac-Man to the starting position and direction."""
         self.player_position = self.player_start
+        self.player_direction = "RIGHT"
 
     def load_level(
         self,

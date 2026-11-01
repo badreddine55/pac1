@@ -10,7 +10,6 @@
     "lives": 5,
     "pacgum": 50,
     "ghost_respawn_delay": 5,
-
     # --- Generation ---
     # Seed used for level 1 only. Later levels are random.
     "seed": 42,
@@ -23,7 +22,7 @@
     "levels": [
         { "width": 15, "height": 15 },
         { "width": 17, "height": 15 },
-        { "width": 17, "height": 17 },
+        { "width": 32, "height": 32 },
         { "width": 19, "height": 17 },
         { "width": 19, "height": 19 },
         { "width": 21, "height": 19 },
