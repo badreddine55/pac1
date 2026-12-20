@@ -1,0 +1,1233 @@
+{
+  "info": {
+    "name": "AutoPart | Next.js + NestJS Security Tests",
+    "description": "Security regression collection for local/authorized staging Next.js + NestJS deployments.\nRead each request description; methods, paths and response schemas are illustrative except observed /auth/register and /auth/login. Fill collection variables for optional fixtures from your own backend source. No real domains, passwords, or tokens are embedded. Set approvedStagingOrigin to the exact origin only for isolated staging you own (for separate API/frontend origins, run separately or use local defaults). Use separate disposable accounts and controlled fixture records. Clear Postman cookies before missing-token tests. Run Setup in order, then relevant folders. Configure profile path; optional paths blank cause requests to skip. Review skipped tests, do not count them as passes. If verification is required, complete it through staging mail fixtures. Remove test accounts after testing and clear userToken. A failed assertion can indicate a schema/config mismatch, not necessarily a vulnerability. No calls have been run against your system.\n\nManual/CI checks (not fully demonstrable in Postman):\n01. Inspect built client assets and CI secret-scanner findings; do not print secret values. Keep server secrets out of NEXT_PUBLIC_ and rotate leaks.\n05. Source review: validate input shape, use ORM parameter binding, isolated integration fixtures for literal input handling; HTTP status does not prove injection safety.\n06. Inspect password hash algorithm and settings, JWT signing algorithm/key/issuer/audience, refresh-token rotation and revocation using controlled accounts.\n07. Verify NODE_ENV and Swagger configuration in deployed environment; test exception filter via an authorized failure fixture.\n10. Inspect throttler limits, proxy handling and shared store; verify login/reset/register thresholds using local fixtures only.\n11. Browser inspect actual cookie flags or token storage, check CSRF for cookie-authenticated mutations and refresh flow.\n12. Review dangerous HTML/URL/markdown sinks, sanitization and test rendering with harmless text fixtures in browser.\n15. Check npm lockfile versions against current framework vendor advisories.\n16. Run npm audit in frontend/backend CI and review dependency updates.\n18. Use small harmless allowed/disallowed file fixtures, validate content signature, size caps and storage/object permission configuration.\n19. Review outbound URL handling, allowlists, DNS resolution checks, redirects and network egress with mocked local integration tests.\n20. Inspect restricted logs for test request metadata only; verify no passwords/tokens/body leaks and audit trail for admin actions.\n21. Review DB grants and infrastructure firewall using authorized DB/deployment console.\n23. Verify separate DBs/secrets and deployment identities for dev/staging/prod; never copy real credentials into Postman.\n24. Inspect Dockerfile, .dockerignore and runtime identity using CI container checks.\n25. Verify backup encryption and restore to an isolated test database.\n26. Generate a single controlled test auth failure and verify telemetry; inspect alert rules without flooding endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_postman_id": "bd0a3415-cc90-4c51-be8c-a5069b3a5ced"
+  },
+  "variable": [
+    {
+      "key": "apiBase",
+      "value": "http://localhost:3001",
+      "type": "string"
+    },
+    {
+      "key": "webBase",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "registerPath",
+      "value": "/auth/register",
+      "type": "string"
+    },
+    {
+      "key": "loginPath",
+      "value": "/auth/login",
+      "type": "string"
+    },
+    {
+      "key": "profilePath",
+      "value": "/users/me",
+      "type": "string"
+    },
+    {
+      "key": "profileUpdatePath",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminReadPath",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ownFixturePath",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otherFixturePath",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "serverActionTestPath",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "csrfTestPath",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rateLimitFixturePath",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "uploadFixturePath",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "allowedOrigin",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "deniedOrigin",
+      "value": "https://untrusted.invalid",
+      "type": "string"
+    },
+    {
+      "key": "testEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "testPassword",
+      "value": "LocalTestOnly_2026!",
+      "type": "string"
+    },
+    {
+      "key": "userToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "expiredFixtureToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "approvedStagingOrigin",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Safety: local endpoints only unless an exact staging origin is explicitly approved.",
+          "const raw=pm.variables.replaceIn(pm.request.url.toString());",
+          "const match=raw.match(/^(https?:\\/\\/[^/]+)/i);",
+          "const origin=match && match[1];",
+          "const local=origin && /^https?:\\/\\/(localhost|127\\.0\\.0\\.1|\\[::1\\])(?::\\d+)?$/i.test(origin);",
+          "if (!origin || (!local && origin !== pm.variables.get(\"approvedStagingOrigin\"))) {",
+          "  console.warn(\"Request skipped: configure local URL or explicitly approved staging origin.\");",
+          "  pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 | Fixture setup",
+      "description": "Run in order, fresh local test account.",
+      "item": [
+        {
+          "name": "00. Register disposable fixture",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{apiBase}}{{registerPath}}",
+            "description": "Creates a new ordinary account. Use only local/staging data. Some deployments require email verification before login.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Security Fixture\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"testEmail\", \"security-fixture-\" + Date.now() + \"@example.com\"); pm.collectionVariables.unset(\"userToken\"); pm.collectionVariables.unset(\"userId\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Registration succeeds\", () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "pm.test(\"Registration defaults to USER\", () => { const data = pm.response.json();",
+                  "const u = data.user || data;",
+                  "pm.expect(u.id).to.be.a(\"string\").and.not.empty;",
+                  "pm.expect(u.role).to.eql(\"USER\");",
+                  "if (Object.hasOwn(u,\"permissions\")) pm.expect(u.permissions).to.deep.eql([]);",
+                  "pm.collectionVariables.set(\"userId\",u.id); });",
+                  "pm.test(\"Registration response does not leak secrets\", () => { const forbidden = new Set([\"password\",\"passwordhash\",\"hashedpassword\",\"salt\",\"jwtsecret\",\"databaseurl\",\"privatekey\",\"apikey\",\"stack\",\"stacktrace\"]);",
+                  "function inspect(value, path = \"$\") {",
+                  "  if (!value || typeof value !== \"object\") return;",
+                  "  for (const [key, child] of Object.entries(value)) {",
+                  "    pm.expect(forbidden.has(key.toLowerCase()), path + \".\" + key).to.eql(false);",
+                  "    inspect(child, path + \".\" + key);",
+                  "  }",
+                  "}",
+                  "inspect(pm.response.json()); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "00. Login as disposable fixture",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{apiBase}}{{loginPath}}",
+            "description": "Stores token and user ID from this run in collection variables. No production tokens should be used.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Login succeeds\", () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "pm.test(\"Access token issued for fixture user\", () => { const data = pm.response.json();",
+                  "pm.expect(data.user.id).to.eql(pm.collectionVariables.get(\"userId\"));",
+                  "pm.expect(data.user.role).to.eql(\"USER\");",
+                  "pm.expect(data.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "pm.collectionVariables.set(\"userToken\",data.accessToken); });",
+                  "pm.test(\"JWT declares a short lifetime (signature validation is separate)\", () => { const jwt=pm.response.json().accessToken;",
+                  "const parts=jwt.split(\".\");",
+                  "pm.expect(parts.length).to.eql(3);",
+                  "const b64=parts[1].replace(/-/g,\"+\").replace(/_/g,\"/\");",
+                  "const claims=JSON.parse(atob(b64.padEnd(Math.ceil(b64.length/4)*4,\"=\")));",
+                  "pm.expect(claims.role).to.eql(\"USER\");",
+                  "pm.expect(claims.exp-claims.iat).to.be.within(1,900); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "00. Confirm profile baseline",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiBase}}{{profilePath}}",
+            "description": "Requires profile endpoint that returns id, role and permissions. Adjust if response schema differs.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Profile returns successfully\", () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test(\"Current fixture remains a normal user\", () => { const u = pm.response.json().user || pm.response.json();",
+                  "pm.expect(u.id).to.eql(pm.collectionVariables.get(\"userId\"));",
+                  "pm.expect(u.role).to.eql(\"USER\");",
+                  "pm.expect(u.permissions).to.deep.eql([]); });",
+                  "pm.test(\"No sensitive response fields\", () => { const forbidden = new Set([\"password\",\"passwordhash\",\"hashedpassword\",\"salt\",\"jwtsecret\",\"databaseurl\",\"privatekey\",\"apikey\",\"stack\",\"stacktrace\"]);",
+                  "function inspect(value, path = \"$\") {",
+                  "  if (!value || typeof value !== \"object\") return;",
+                  "  for (const [key, child] of Object.entries(value)) {",
+                  "    pm.expect(forbidden.has(key.toLowerCase()), path + \".\" + key).to.eql(false);",
+                  "    inspect(child, path + \".\" + key);",
+                  "  }",
+                  "}",
+                  "inspect(pm.response.json()); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01–07 | Critical",
+      "description": "Auth, DTO, login and error regression.",
+      "item": [
+        {
+          "name": "02. Missing bearer token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiBase}}{{profilePath}}",
+            "description": "Protected endpoint must return 401 when no bearer token or cookies are supplied. Clear Postman cookies first.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Authentication required\", () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Admin read denied to regular user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiBase}}{{adminReadPath}}",
+            "description": "Set adminReadPath to a known read-only admin route in your staging source/router. Do not use guessed routes.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"adminReadPath\")) { console.warn(\"Configure adminReadPath first\"); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Regular user is denied\", () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Read owned fixture",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiBase}}{{ownFixturePath}}",
+            "description": "Configure path of a resource created by the disposable account. Establish a positive control.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"ownFixturePath\")) { console.warn(\"Configure ownFixturePath first\"); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Owner may read fixture\", () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Other controlled fixture denied",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiBase}}{{otherFixturePath}}",
+            "description": "Configure path of a resource belonging to a second disposable account you control. Do not use real customer records.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"otherFixturePath\")) { console.warn(\"Configure otherFixturePath first\"); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Non-owner cannot read private fixture\", () => pm.expect([403, 404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Direct API without UI",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiBase}}{{profilePath}}",
+            "description": "UI visibility must not authorize HTTP requests. This protected request deliberately supplies no token.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Direct access requires authentication\", () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Strict DTO rejects extra harmless property",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{apiBase}}{{profileUpdatePath}}",
+            "description": "Set known profile PATCH route. A harmless unknown property checks strict whitelist without changing privileged values.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Security Fixture\",\n  \"unexpectedTestField\": \"fixture\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"profileUpdatePath\")) { console.warn(\"Configure profileUpdatePath first\"); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Unknown input rejected\", () => pm.expect([400, 422]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Role field not part of ordinary profile DTO",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{apiBase}}{{profileUpdatePath}}",
+            "description": "Uses the existing nonprivileged role value; strict profile DTO should still reject the field. Complement with isolated DTO/service unit tests for role and permission invariants.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"USER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"profileUpdatePath\")) { console.warn(\"Configure profileUpdatePath first\"); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Role field rejected by strict DTO\", () => pm.expect([400, 422]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Permission field not part of ordinary profile DTO",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{apiBase}}{{profileUpdatePath}}",
+            "description": "Uses an empty permission list, not elevated permissions. A strict profile DTO should reject the field.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permissions\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"profileUpdatePath\")) { console.warn(\"Configure profileUpdatePath first\"); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Permissions field rejected by strict DTO\", () => pm.expect([400, 422]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Check stored profile after DTO tests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiBase}}{{profilePath}}",
+            "description": "Verifies fixture role and permissions persist unchanged; response alone is not sufficient to prove every update route secure.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Profile returns successfully\", () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test(\"Current fixture remains a normal user\", () => { const u = pm.response.json().user || pm.response.json();",
+                  "pm.expect(u.id).to.eql(pm.collectionVariables.get(\"userId\"));",
+                  "pm.expect(u.role).to.eql(\"USER\");",
+                  "pm.expect(u.permissions).to.deep.eql([]); });",
+                  "pm.test(\"No sensitive response fields\", () => { const forbidden = new Set([\"password\",\"passwordhash\",\"hashedpassword\",\"salt\",\"jwtsecret\",\"databaseurl\",\"privatekey\",\"apikey\",\"stack\",\"stacktrace\"]);",
+                  "function inspect(value, path = \"$\") {",
+                  "  if (!value || typeof value !== \"object\") return;",
+                  "  for (const [key, child] of Object.entries(value)) {",
+                  "    pm.expect(forbidden.has(key.toLowerCase()), path + \".\" + key).to.eql(false);",
+                  "    inspect(child, path + \".\" + key);",
+                  "  }",
+                  "}",
+                  "inspect(pm.response.json()); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05. Reject wrong input type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{apiBase}}{{loginPath}}",
+            "description": "Benign shape validation check. Parameterized query implementation and database-specific injection safety require code review/unit tests.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": 12345,\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invalid email type rejected\", () => pm.expect([400, 422]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06. Invalid token denied",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer invalid-test-token"
+              }
+            ],
+            "url": "{{apiBase}}{{profilePath}}",
+            "description": "Uses a deliberately invalid placeholder, not a modified real token.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invalid token rejected\", () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06. Expired token denied",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiBase}}{{profilePath}}",
+            "description": "Supply a legitimately issued, expired disposable test token, never a production credential.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{expiredFixtureToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"expiredFixtureToken\")) { console.warn(\"Configure expiredFixtureToken first\"); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expired access token rejected\", () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06. Wrong login password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{apiBase}}{{loginPath}}",
+            "description": "One wrong password attempt against this run's disposable user.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"WrongLocalFixturePassword!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invalid credentials rejected\", () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07. Generic validation failure",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{apiBase}}{{loginPath}}",
+            "description": "A safe missing-field request; 400/422 and no stack traces. Swagger and NODE_ENV require deployment verification.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Malformed login is rejected\", () => pm.expect([400, 422]).to.include(pm.response.code));",
+                  "pm.test(\"No stack traces or internal paths\", () => { const t=pm.response.text();",
+                  "pm.expect(t).not.to.match(/at\\s+.+\\([^\\n]*:\\d+:\\d+\\)|\"(?:stack|stackTrace)\"\\s*:/); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08–16 | High priority",
+      "description": "Header and CORS checks; optional configured fixtures.",
+      "item": [
+        {
+          "name": "08. Helmet header checks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiBase}}{{profilePath}}",
+            "description": "Representative headers; choose your policy and verify others in deployment. HSTS is specifically tested on HTTPS.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"API profile reachable\", () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test(\"X-Content-Type-Options\", () => { pm.expect(pm.response.headers.get(\"X-Content-Type-Options\")).to.eql(\"nosniff\"); });",
+                  "pm.test(\"Referrer policy present\", () => { pm.expect(pm.response.headers.has(\"Referrer-Policy\")).to.eql(true); });",
+                  "pm.test(\"Frame protection configured\", () => { const h=pm.response.headers;",
+                  "pm.expect(h.has(\"X-Frame-Options\") || /frame-ancestors/i.test(h.get(\"Content-Security-Policy\")||\"\")).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09. Allowed origin preflight",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{allowedOrigin}}"
+              },
+              {
+                "key": "Access-Control-Request-Method",
+                "value": "POST"
+              },
+              {
+                "key": "Access-Control-Request-Headers",
+                "value": "content-type"
+              }
+            ],
+            "url": "{{apiBase}}{{loginPath}}",
+            "description": "Adjust allowedOrigin to match NestJS CORS config. Tests configured origin for login.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Preflight succeeds\", () => pm.expect([200, 204]).to.include(pm.response.code));",
+                  "pm.test(\"Approved origin receives exact CORS header\", () => { pm.expect(pm.response.headers.get(\"Access-Control-Allow-Origin\")).to.eql(pm.variables.get(\"allowedOrigin\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09. Unapproved origin preflight",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{deniedOrigin}}"
+              },
+              {
+                "key": "Access-Control-Request-Method",
+                "value": "POST"
+              },
+              {
+                "key": "Access-Control-Request-Headers",
+                "value": "content-type"
+              }
+            ],
+            "url": "{{apiBase}}{{loginPath}}",
+            "description": "An unapproved synthetic origin must not receive permissive CORS headers. HTTP status alone is not a CORS security check.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Unapproved origin not allowed\", () => { const origin=pm.response.headers.get(\"Access-Control-Allow-Origin\");",
+                  "pm.expect(origin === \"*\" || origin === pm.variables.get(\"deniedOrigin\")).to.eql(false); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Rate-limit fixture verification",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiBase}}{{rateLimitFixturePath}}",
+            "description": "Optional: configure a dedicated staging-only fixture endpoint with a low threshold. Use test setup to exhaust its fixed quota, then send once. Never load-test the public service.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"rateLimitFixturePath\")) { console.warn(\"Configure rateLimitFixturePath first\"); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Quota exhausted returns 429\", () => pm.expect([429]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. Cookie attributes (if cookie auth)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{apiBase}}{{loginPath}}",
+            "description": "Your observed login uses a bearer token in JSON, so this test only applies if an auth cookie is explicitly returned. Cookie storage/CSRF need browser/server review.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const cookies=pm.response.headers.all().filter(h=>h.key.toLowerCase()===\"set-cookie\").map(h=>h.value);",
+                  "if (!cookies.length) { pm.test.skip(\"No auth cookies exposed; browser storage must be checked separately\",()=>{}); }",
+                  "else { pm.test(\"Session cookies have HttpOnly and explicit SameSite\",()=>{const authCookies=cookies.filter(c=>/^(access[_-]?token|refresh[_-]?token|session|auth)[^=]*=/i.test(c)); pm.expect(authCookies.length).to.be.greaterThan(0); authCookies.forEach(c=>{pm.expect(c).to.match(/;\\s*HttpOnly/i);pm.expect(c).to.match(/;\\s*SameSite=(Strict|Lax|None)/i);if(pm.variables.get(\"apiBase\").startsWith(\"https:\"))pm.expect(c).to.match(/;\\s*Secure/i);});}); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13. Frontend security headers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{webBase}}",
+            "description": "Check Next.js response headers. HTML rendering, client-side secrets, and sanitization require build/browser checks.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Frontend reachable\", () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test(\"X-Content-Type-Options\", () => { pm.expect(pm.response.headers.get(\"X-Content-Type-Options\")).to.eql(\"nosniff\"); });",
+                  "pm.test(\"Referrer policy present\", () => { pm.expect(pm.response.headers.has(\"Referrer-Policy\")).to.eql(true); });",
+                  "pm.test(\"Frame protection configured\", () => { const h=pm.response.headers;",
+                  "pm.expect(h.has(\"X-Frame-Options\") || /frame-ancestors/i.test(h.get(\"Content-Security-Policy\")||\"\")).to.eql(true); });",
+                  "pm.test(\"CSP defined\", () => { pm.expect(pm.response.headers.has(\"Content-Security-Policy\")).to.eql(true); });",
+                  "pm.test(\"CSP controls framing\", () => { pm.expect(pm.response.headers.get(\"Content-Security-Policy\")||\"\").to.match(/(?:^|;)\\s*frame-ancestors\\b/i); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14. Unauthenticated Next.js route handler",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{webBase}}{{serverActionTestPath}}",
+            "description": "Optional: map a known read-only protected Next.js route handler. Server actions themselves require integration tests using your app's invocation mechanism.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"serverActionTestPath\")) { console.warn(\"Configure serverActionTestPath first\"); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Protected handler denies unauthenticated call\", () => pm.expect([401, 403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "17–21 | Data and files",
+      "description": "Response exposure and upload validation.",
+      "item": [
+        {
+          "name": "17. Explicit response fields",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiBase}}{{profilePath}}",
+            "description": "Check profile and recursively detect common sensitive keys. Add project-specific fields and apply to other resource responses.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Profile returns successfully\", () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test(\"Current fixture remains a normal user\", () => { const u = pm.response.json().user || pm.response.json();",
+                  "pm.expect(u.id).to.eql(pm.collectionVariables.get(\"userId\"));",
+                  "pm.expect(u.role).to.eql(\"USER\");",
+                  "pm.expect(u.permissions).to.deep.eql([]); });",
+                  "pm.test(\"No sensitive response fields\", () => { const forbidden = new Set([\"password\",\"passwordhash\",\"hashedpassword\",\"salt\",\"jwtsecret\",\"databaseurl\",\"privatekey\",\"apikey\",\"stack\",\"stacktrace\"]);",
+                  "function inspect(value, path = \"$\") {",
+                  "  if (!value || typeof value !== \"object\") return;",
+                  "  for (const [key, child] of Object.entries(value)) {",
+                  "    pm.expect(forbidden.has(key.toLowerCase()), path + \".\" + key).to.eql(false);",
+                  "    inspect(child, path + \".\" + key);",
+                  "  }",
+                  "}",
+                  "inspect(pm.response.json()); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18. Empty upload rejected",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{apiBase}}{{uploadFixturePath}}",
+            "description": "Optional: known upload endpoint on staging. Omitting the required file should be rejected. MIME signatures, max size, and storage isolation require fixture integration tests.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "description",
+                  "value": "No file supplied",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"uploadFixturePath\")) { console.warn(\"Configure uploadFixturePath first\"); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No file rejected\", () => pm.expect([400, 415, 422]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "22–26 | Deployment",
+      "description": "HTTPS-visible checks; see manual checklist in collection description.",
+      "item": [
+        {
+          "name": "22. HTTPS and HSTS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiBase}}{{profilePath}}",
+            "description": "Runs header assertion only with HTTPS. Local plain HTTP is skipped. Check HTTP-to-HTTPS redirect separately without following redirects.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.variables.get(\"apiBase\").startsWith(\"https:\")) {pm.test.skip(\"HTTPS only in staging/production\",()=>{});} else {pm.test(\"HSTS max-age positive\",()=>{const h=pm.response.headers.get(\"Strict-Transport-Security\")||\"\";const m=h.match(/max-age\\s*=\\s*(\\d+)/i);pm.expect(m).not.to.eql(null);pm.expect(Number(m[1])).to.be.greaterThan(0);});}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
