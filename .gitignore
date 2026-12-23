@@ -1,19 +1,11 @@
-# Virtual environments
-myenv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.pytest_cache/
 .venv/
 venv/
-env/
-ENV/
-MYENV/
-
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
+highscores.json
 build/
 dist/
 *.egg-info/
-.eggs/
-
+en.subject.pdf
