@@ -2,9 +2,10 @@
 
 import sys
 
-from engine.parsing import ParseError, Parser
-from engine.maze import Maze
-from engine.geometry import Position, Direction
+# from engine.parsing import ParseError, Parser
+# from engine.maze import Maze
+# from engine.geometry import Position, Direction
+# from engine.maze_loader import generate_maze, check_maze
 
 
 def main() -> int:
@@ -12,11 +13,11 @@ def main() -> int:
     if len(sys.argv) != 2:
         print("Usage: python3 pac-man.py <config.json>", file=sys.stderr)
         return 1
-    try:
-        config = Parser().parse(sys.argv[1])
-    except ParseError as error:
-        print(error, file=sys.stderr)
-        return 1
+    # try:
+    #     config = Parser().parse(sys.argv[1])
+    # except ParseError as error:
+    #     print(error, file=sys.stderr)
+    #     return 1
 
     # TODO: start the game here
 
