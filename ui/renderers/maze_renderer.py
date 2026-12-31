@@ -37,6 +37,8 @@ class MazeRenderer:
         self.wall_horizontal = pygame.transform.smoothscale(
             wall.subsurface(bounds), (self.cell_size, self.wall_width)
         )
+        # Lift the blue highlights without changing the texture's opacity.
+        self.wall_horizontal.fill((24, 82, 102), special_flags=pygame.BLEND_RGB_ADD)
         self.wall_vertical = pygame.transform.rotate(self.wall_horizontal, 90)
         self.surface = self._build_surface()
 
