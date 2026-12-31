@@ -6,7 +6,10 @@ import pygame
 
 from engine.maze import Maze
 from ui.renderers.maze_renderer import MazeRenderer
-
+from ui.screens.screen_manager import ScreenManager
+from ui.screens.menu import Menu
+from engine.maze_loader import generate_maze
+from engine.parsing import Parser
 BASE_DIR = Path(__file__).resolve().parent.parent
 ASSET_DIR = BASE_DIR / "assets" 
 
@@ -16,11 +19,13 @@ class App:
     def __init__(self, config: dict, maze: Maze) -> None:
         pygame.init()
         self.config = config
-        self.width, self.height = pygame.display.get_desktop_sizes()[0]
         self.screen = pygame.display.set_mode(
-            (self.width, self.height),
+            pygame.display.get_desktop_sizes()[0],
             pygame.FULLSCREEN,
         )
+        # self.screen = pygame.display.set_mode((800, 600))
+        self.width, self.height = self.screen.get_size()
+        self.layout = self._get_layout()
         pygame.display.set_caption("Pac-Man Basketball")
 
         self.clock = pygame.time.Clock()
@@ -33,6 +38,15 @@ class App:
             alpha=False,
         )
         self.maze = MazeRenderer(self.screen, maze)
+        self.screen_manager = ScreenManager()
+        self.screen_manager.push(Menu(self))
+
+    def _get_layout(self) -> str:
+        ratio = self.width / self.height
+
+        if ratio >= 1.55:
+            return "large"
+        return "medium"
 
     @staticmethod
     def load_image(
@@ -67,64 +81,40 @@ class App:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
-
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    self.running = False
-            # self.field.player.handle_event(event)
+                break
+            self.screen_manager.handle_event(event)
 
     def _draw(self) -> None:
         """Draw one frame."""
-        self.screen.blit(self.background_menu, (0, 0))
-
-        self.maze.draw()
-
-        # for pgm in self.field.pgms.values():
-        #     pgm.draw()
-        # for s_pgm in self.field.super_pgms.values():
-        #     s_pgm.draw()
-
-        # for ghost in self.field.ghosts:
-        #     ghost.draw()
-
-        # self.field.player.draw()
-
+        self.screen_manager.draw()
         pygame.display.flip()
 
-    # def _update(self) -> None:
-    #     """Update the game objects."""
-    #     self.field.player.update()
-    #     # self.field.update(self.config)      # <- NEW
-
-    #     for ghost in self.field.ghosts:
-    #         ghost.update()
+    def update(self, dt: float) -> None:
+        self.screen_manager.update(dt)
 
     def run(self) -> None:
         """Main loop at 60 FPS."""
         while self.running:
+            dt = self.clock.tick(60) / 1000
+
             self.handle_events()
 
             if not self.running:
                 break
 
-            # self._update()
+            self.update(dt)
             self._draw()
 
-            self.clock.tick(60)
-
 if __name__ == "__main__":
-    # Smallest preview with the 42 pattern (14 x 10, seed 42).
-    preview = Maze([
-        [9, 1, 1, 1, 1, 1, 1, 1, 5, 5, 5, 1, 1, 3],
-        [10, 10, 8, 6, 8, 2, 12, 4, 5, 5, 3, 8, 4, 2],
-        [8, 0, 2, 15, 10, 8, 3, 15, 15, 15, 10, 10, 9, 2],
-        [10, 12, 2, 15, 12, 6, 8, 5, 7, 15, 10, 8, 6, 10],
-        [12, 5, 2, 15, 15, 15, 10, 15, 15, 15, 10, 12, 3, 10],
-        [9, 3, 8, 1, 3, 15, 10, 15, 13, 5, 0, 5, 6, 10],
-        [8, 6, 8, 4, 2, 15, 10, 15, 15, 15, 8, 1, 3, 10],
-        [8, 5, 6, 9, 4, 1, 2, 9, 5, 3, 8, 2, 10, 10],
-        [10, 9, 3, 12, 3, 10, 8, 2, 9, 2, 10, 10, 10, 10],
-        [12, 4, 4, 5, 6, 12, 6, 12, 4, 4, 4, 4, 4, 6],
-    ])
-    app = App(config={}, maze=preview)
+    config = Parser().parse("config.json")
+
+    level = config["levels"][3]
+
+    maze = generate_maze(
+        width=level["width"],
+        height=level["height"],
+        seed=config["seed"],
+    )
+
+    app = App(config=config, maze=maze)
     app.run()
