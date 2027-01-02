@@ -20,21 +20,18 @@ def check_maze(maze: Maze) -> None:
     """
 
     reachable: set[Position] = reachable_cells(maze, Position(0, 0))
-    corners: list[Position] = [
-        Position(0, 0),
-        Position(maze.width - 1, 0),
-        Position(0, maze.height - 1),
-        Position(maze.width - 1, maze.height - 1),
-    ]
-    for corner in corners:
+
+    for corner in maze.corners:
         if corner not in reachable:
             raise MazeError(
                 f"Corner ({corner.x}, {corner.y}) cannot be reached.")
+
     open_count: int = 0
     for row in maze.grid:
         for value in row:
             if value != 15:
                 open_count += 1
+
     if open_count != len(reachable):
         raise MazeError(
             f"Only {len(reachable)} of {open_count} open cells can be reached."

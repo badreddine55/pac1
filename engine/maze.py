@@ -45,6 +45,19 @@ class Maze:
         """Return the number of rows."""
         return len(self.grid)
 
+    @property
+    def corners(self) -> list[Position]:
+        """Return the four corner cells of the maze.
+
+        The order is: top-left, top-right, bottom-left, bottom-right.
+        """
+        return [
+            Position(0, 0),
+            Position(self.width - 1, 0),
+            Position(0, self.height - 1),
+            Position(self.width - 1, self.height - 1)
+        ]
+
     def is_inside(self, position: Position) -> bool:
         """Return True if the position is inside the maze.
 

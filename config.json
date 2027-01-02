@@ -10,6 +10,7 @@
     "level_max_time": 90,
     "ghost_edible_duration": 8,
     "ghost_respawn_delay": 5,
+    "hello": "must be ignored",
     // at least 10 levels are required, missing ones are added
     "levels": [
         {"width": 15, "height": 15},
